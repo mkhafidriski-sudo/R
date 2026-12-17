@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFK Bot Minecraft 24/7</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+:root{--bg:#e6ece3;--ink:#17281e;--pine:#2f5d3a;--dirt:#8a5a33;--sky:#2e9bd6;--panel:#f7f9f5;--bad:#b3392b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,sans-serif}
+h1,h2,h3{font-family:'Pixelify Sans',monospace;line-height:1.1;margin:0 0 .5em}
+main{max-width:980px;margin:0 auto;padding:24px 18px 60px}
+nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:36px}
+.logo{font:700 22px 'Pixelify Sans';color:var(--pine)}
+.blk{background:var(--panel);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:22px}
+button,.btn{font:600 16px Figtree;border:3px solid var(--ink);background:var(--panel);padding:10px 18px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);color:var(--ink)}
+button:active{transform:translate(3px,3px);box-shadow:none}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.pri{background:var(--pine);color:#fff}.dirt{background:var(--dirt);color:#fff}.bad{color:var(--bad)}.link{border:0;box-shadow:none;background:none;padding:0;text-decoration:underline;color:var(--sky)}
+input,select{width:100%;font:16px Figtree;padding:11px;border:3px solid var(--ink);background:#fff;margin:6px 0 14px}
+label{font-weight:600}.hero{font-size:clamp(34px,6vw,64px)}.hero span{display:block;color:var(--pine)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}@media(max-width:700px){.two{grid-template-columns:1fr}}
+.two ul{padding-left:18px;margin:10px 0 20px}.tag{display:inline-block;background:var(--dirt);color:#fff;padding:2px 10px;font:700 14px 'Pixelify Sans'}
+.steps{display:flex;gap:8px;margin-bottom:18px}.steps i{flex:1;height:10px;background:#c9d3c4;border:2px solid var(--ink)}.steps i.on{background:var(--pine)}
+.types{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 16px}.types button.sel{background:var(--sky);color:#fff}
+.log{background:#17281e;color:#cfe8d3;font:13px/1.5 monospace;height:230px;overflow:auto;padding:12px;white-space:pre-wrap;margin:14px 0}
+.dot{display:inline-block;width:12px;height:12px;border:2px solid var(--ink);margin-right:8px;background:#bbb}.dot.online{background:#3fbf5f}.dot.connecting,.dot.reconnecting{background:#f0b429}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>input{flex:1;margin:0;min-width:150px}
+.bot{margin-bottom:22px}#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;display:none}
+dialog{border:0;background:none;padding:0;max-width:92vw;width:420px}dialog::backdrop{background:#17281e99}
+@media(prefers-reduced-motion:no-preference){.blk{animation:in .35s}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:2px solid var(--ink);text-align:left;font-size:14px}.sc{overflow-x:auto}.sm{padding:5px 10px;font-size:14px;margin:2px}.admin{margin-bottom:28px}</style></head><body><main id="app"></main><div id="toast"></div>
+<dialog id="dlg"><div class="blk" id="dlgbody"></div></dialog>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const S={view:'home',step:1,form:{username:'',host:'',port:'',type:'java'},auth:localStorage.tok?{email:localStorage.email}:null,cfg:{},timer:0,mode:'free'};
+if(!localStorage.gid)localStorage.gid=crypto.randomUUID();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',3500)}
+async function api(p,method='GET',body){
+  const h={'Content-Type':'application/json'};if(localStorage.tok)h.Authorization='Bearer '+localStorage.tok;
+  const r=await fetch('/api'+p,{method,headers:h,body:body&&JSON.stringify(body)}),j=await r.json().catch(()=>({}));
+  if(r.status===401&&localStorage.tok){logout(true)}if(!r.ok)throw Error(j.error||'Terjadi kesalahan');return j}
+function logout(q){delete localStorage.tok;delete localStorage.email;S.auth=null;clearInterval(S.timer);S.view='home';if(!q)toast('Kamu sudah keluar');render()}
+function nav(){return `<nav><div class="logo">⛏ AFK Bot 24/7</div><div>${S.auth?`${S.admin?`<button class="dirt" onclick="S.view=S.view==='admin'?'manage':'admin';render()">${S.view==='admin'?'Bot saya':'Admin'}</button> `:''}${esc(S.auth.email)} <button onclick="logout()">Keluar</button>`:`<button onclick="openAuth('login')">Login</button>`}</div></nav>`}
+function render(){clearInterval(S.timer);const v=S.view;app.innerHTML=nav()+({home,wizard,manage,admin:()=>'<h2>Panel admin</h2><div id="adm"><p>Memuat…</p></div>'}[v]||home)();if(v==='manage'){poll();S.timer=setInterval(poll,3000)}if(v==='admin')loadAdmin()}
+function home(){return `<h1 class="hero">Bot AFK kamu tetap di server.<span>Server restart? Langsung masuk lagi.</span></h1>
+<p>Bot menjaga akunmu online 24 jam. Putus koneksi, di-kick, atau server restart — bot otomatis masuk kembali.</p>
+<div class="two"><div class="blk"><h2>Gratis</h2><ul><li>1 bot</li><li>Java, Paper, dan Bedrock</li><li>Panel kontrol di web</li><li>Perlu login Google atau email</li></ul><button class="pri" onclick="startFree()">Try for free</button></div>
+<div class="blk"><span class="tag">PREMIUM</span><h2>Premium</h2><ul><li>Banyak bot sekaligus (sampai 20)</li><li>Dashboard semua bot dalam satu halaman</li><li>Bot tersimpan di akun, aktif lagi walau kamu logout</li></ul><button class="dirt" onclick="startFree()">Mulai Premium</button></div></div>`}
+async function startFree(){if(!S.auth){S.pending=true;return openAuth('login')}S.step=1;S.view='wizard';try{const bs=await api('/bots');if(bs.length)S.view='manage'}catch{}render()}
+function wizard(){const f=S.form,bar=`<div class="steps"><i class="on"></i><i class="${S.step>1?'on':''}"></i><i class="${S.step>2?'on':''}"></i></div>`;
+ if(S.step===1)return `<div class="blk">${bar}<h2>Username bot</h2><label for="u">Nama pemain bot</label><input id="u" maxlength="16" value="${esc(f.username)}" placeholder="AFK_Kamu"><div class="row"><button onclick="S.view='home';render()">Kembali</button><button class="pri" onclick="s1()">Next</button></div></div>`;
+ if(S.step===2)return `<div class="blk">${bar}<h2>Server tujuan</h2><label>Edisi</label><div class="types">${['java','paper','bedrock'].map(t=>`<button class="${f.type===t?'sel':''}" onclick="S.form.type='${t}';keep();render()">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+ <label for="h">Address / IP server</label><input id="h" value="${esc(f.host)}" placeholder="play.server.com"><label for="p">Port (kosong = ${f.type==='bedrock'?19132:25565})</label><input id="p" inputmode="numeric" value="${esc(f.port)}">
+ <div class="row"><button onclick="S.step=1;keep();render()">Kembali</button><button class="pri" onclick="s2()">Jalankan bot</button></div></div>`;
+ return `<div class="blk">${bar}<h2>Memproses…</h2><p>Bot sedang disiapkan.</p></div>`}
+function keep(){const g=i=>$('#'+i)?.value;if(g('u')!=null)S.form.username=g('u').trim();if(g('h')!=null)S.form.host=g('h').trim();if(g('p')!=null)S.form.port=g('p').trim()}
+function s1(){keep();if(!/^[\w .]{3,16}$/.test(S.form.username))return toast('Username 3–16 karakter (huruf, angka, _)');S.step=2;render()}
+async function s2(){if(!S.auth)return openAuth('login');keep();if(!S.form.host)return toast('Isi address / IP server');S.step=3;render();
+ try{await api('/bots','POST',S.form);S.view='manage';render()}catch(e){toast(e.message);if(e.message.includes('1 bot')){S.view='manage'}else S.step=2;render()}}
+function manage(){return `<h2>Bot kamu</h2><div id="bots"><p>Memuat…</p></div><p>Paket: <b>${S.plan==='premium'?'Premium (sampai 20 bot)':'Gratis (1 bot)'}</b>${S.until>Date.now()?' · aktif sampai '+new Date(S.until).toLocaleDateString('id-ID'):''}</p><button class="pri" onclick="S.step=1;S.form={username:'',host:'',port:'',type:'java'};S.view='wizard';render()">+ Tambah bot</button>${upgrade()}`}
+async function poll(){try{const bs=await api('/bots'),el=$('#bots');if(!el)return;if(!bs.length){S.step=1;S.view='wizard';return render()}
+ const keepVals={};document.querySelectorAll('[data-say]').forEach(i=>keepVals[i.dataset.say]=i.value);
+ el.innerHTML=bs.map(b=>`<div class="blk bot"><div class="row" style="justify-content:space-between"><h3><span class="dot ${b.status}"></span>${esc(b.username)}</h3><span>${esc(b.type)} · ${esc(b.host)}:${b.port}</span></div>
+ <p>Status: <b>${({online:'Online',connecting:'Menghubungkan',reconnecting:'Masuk lagi…',stopped:'Berhenti'})[b.status]||b.status}</b></p>
+ <div class="log" id="l${b.id}">${esc(b.logs.join('\n')||'Belum ada log')}</div>
+ <div class="row"><input data-say="${b.id}" placeholder="Ketik chat / perintah (misal /login 1234)" value="${esc(keepVals[b.id]||'')}"><button onclick="say('${b.id}')">Kirim</button></div><br>
+ <div class="row"><button onclick="act('${b.id}','${b.on?'stop':'start'}')">${b.on?'Stop':'Start'}</button><button onclick="act('${b.id}','start')">Restart</button><button class="bad" onclick="del('${b.id}')">Hapus</button></div></div>`).join('');
+ bs.forEach(b=>{const l=$('#l'+b.id);l.scrollTop=l.scrollHeight})}catch(e){}}
+const act=async(id,a)=>{try{await api(`/bots/${id}/${a}`,'POST');poll()}catch(e){toast(e.message)}};
+const say=async id=>{const i=document.querySelector(`[data-say="${id}"]`);if(!i.value)return;try{await api(`/bots/${id}/say`,'POST',{text:i.value});i.value='';poll()}catch(e){toast(e.message)}};
+const del=async id=>{if(!confirm('Hapus bot ini?'))return;try{await api('/bots/'+id,'DELETE');poll()}catch(e){toast(e.message)}};
+function upgrade(){if(S.plan==='premium')return '';const p=S.pay||{};return `<div class="blk" style="margin-top:26px"><span class="tag">PREMIUM</span><h3>Upgrade ke Premium</h3><p><b>${esc(p.price||'')}</b> — sampai 20 bot.</p><p style="white-space:pre-wrap">${esc(p.info||'')}</p>${S.pend?'<p><b>Pembayaran kamu sedang dicek admin.</b></p>':'<label for="pn">Nama pengirim / catatan</label><input id="pn"><button class="dirt" onclick="sendPay()">Saya sudah bayar</button>'}</div>`}
+async function sendPay(){try{await api('/pay','POST',{note:$('#pn').value});S.pend=true;toast('Terkirim. Admin akan mengecek pembayaranmu');render()}catch(e){toast(e.message)}}
+function loadMe(){return api('/me').then(m=>{S.plan=m.plan;S.admin=m.admin;S.until=m.premiumUntil;S.pend=m.pending;S.pay=m.pay;if(S.view!=='wizard')render()}).catch(e=>toast(e.message))}
+/* ---- admin ---- */
+const A=(p,b)=>api('/admin/'+p,'POST',b||{}).then(loadAdmin).catch(e=>toast(e.message));
+const D=t=>t?new Date(t).toLocaleDateString('id-ID'):'-';
+async function loadAdmin(){try{const d=await api('/admin/overview'),el=$('#adm');if(!el)return;const on=d.bots.filter(b=>b.status==='online').length,pend=d.payments.filter(p=>p.status==='pending');
+ el.innerHTML=`<div class="blk admin"><div class="row" style="justify-content:space-between"><div><b>${d.users.length}</b> pengguna · <b>${d.bots.length}</b> bot (<b>${on}</b> online)</div><button class="bad" onclick="confirm('Matikan SEMUA bot?')&&A('shutdown-all')">Shutdown semua bot</button></div></div>
+ <div class="blk admin"><h3>Pembayaran (${pend.length} menunggu)</h3><div class="sc"><table><tr><th>Email</th><th>Catatan</th><th>Waktu</th><th>Status</th><th></th></tr>${d.payments.map(p=>`<tr><td>${esc(p.email)}</td><td>${esc(p.note)}</td><td>${new Date(p.ts).toLocaleString('id-ID')}</td><td>${p.status}</td><td>${p.status==='pending'?`<button class="sm pri" onclick="A('payments/${p.id}/approve')">Terima +30 hari</button><button class="sm" onclick="A('payments/${p.id}/reject')">Tolak</button>`:''}</td></tr>`).join('')||'<tr><td colspan=5>Belum ada</td></tr>'}</table></div></div>
+ <div class="blk admin"><h3>Pengguna</h3><div class="sc"><table><tr><th>Email</th><th>Paket</th><th>Sampai</th><th>Bot</th><th></th></tr>${d.users.map(u=>`<tr><td>${esc(u.email)}${u.admin?' (admin)':''}${u.banned?' ⛔':''}</td><td>${u.plan}</td><td>${D(u.until)}</td><td>${u.bots}</td><td>${u.admin?'':`<button class="sm pri" onclick="A('users/${u.id}/premium',{days:30})">+30 hari</button><button class="sm" onclick="A('users/${u.id}/premium',{days:0})">Cabut</button><button class="sm bad" onclick="A('users/${u.id}/ban',{banned:${!u.banned}})">${u.banned?'Buka blokir':'Blokir'}</button>`}</td></tr>`).join('')}</table></div></div>
+ <div class="blk admin"><h3>Semua bot</h3><div class="sc"><table><tr><th>Pemilik</th><th>Bot</th><th>Server</th><th>Status</th><th></th></tr>${d.bots.map(b=>`<tr><td>${esc(b.owner)}</td><td>${esc(b.username)}</td><td>${esc(b.type)} ${esc(b.host)}:${b.port}</td><td>${b.status}</td><td><button class="sm" onclick="A('bots/${b.id}/${b.on?'stop':'start'}')">${b.on?'Stop':'Start'}</button><button class="sm bad" onclick="confirm('Hapus bot?')&&A('bots/${b.id}/delete')">Hapus</button></td></tr>`).join('')||'<tr><td colspan=5>Belum ada bot</td></tr>'}</table></div></div>`}catch(e){toast(e.message)}}
+/* ---- auth ---- */
+function openAuth(m,tok){const d=$('#dlg'),b=$('#dlgbody');
+ const cap=S.cfg.recaptcha?.version==='v2'?'<div id="rc" style="margin-bottom:14px"></div>':'';
+ const f={login:`<h2>Login dulu</h2><p>Masuk untuk membuat dan mengelola bot.</p><div id="gbtn"></div><p>atau pakai email</p><label>Email</label><input id="e" type="email" autocomplete="email"><label>Password</label><input id="pw" type="password" autocomplete="current-password">${cap}<button class="pri" onclick="doAuth('login')">Login</button> <button onclick="openAuth('register')">Daftar</button><p><button class="link" onclick="openAuth('forgot')">Lupa password?</button></p>`,
+ register:`<h2>Daftar</h2><label>Email</label><input id="e" type="email"><label>Password (min. 6)</label><input id="pw" type="password" autocomplete="new-password">${cap}<button class="pri" onclick="doAuth('register')">Buat akun</button> <button onclick="openAuth('login')">Kembali</button>`,
+ forgot:`<h2>Lupa password</h2><p>Link reset dikirim ke email kamu.</p><label>Email</label><input id="e" type="email">${cap}<button class="pri" onclick="doAuth('forgot')">Kirim link</button> <button onclick="openAuth('login')">Kembali</button>`,
+ reset:`<h2>Password baru</h2><label>Password baru</label><input id="pw" type="password" autocomplete="new-password"><button class="pri" onclick="doReset('${tok}')">Simpan</button>`}[m];
+ b.innerHTML=f;d.showModal();if(S.cfg.recaptcha?.version==='v2'&&window.grecaptcha&&$('#rc'))grecaptcha.ready(()=>{try{S.rc=grecaptcha.render('rc',{sitekey:S.cfg.recaptcha.key})}catch{}})
+ if(m==='login'&&window.google)google.accounts.id.renderButton($('#gbtn'),{theme:'outline',size:'large',width:340,text:'continue_with'})}
+async function capTok(){const c=S.cfg.recaptcha;if(!c||!window.grecaptcha)return '';try{return c.version==='v3'?await new Promise(ok=>grecaptcha.ready(()=>grecaptcha.execute(c.key,{action:'auth'}).then(ok))):grecaptcha.getResponse(S.rc)}catch{return ''}}
+function done(r){localStorage.tok=r.token;localStorage.email=r.email;S.auth={email:r.email};$('#dlg').close();toast('Login berhasil');S.pending=false;startFree();loadMe()}
+async function doAuth(m){try{const e=$('#e').value,pw=$('#pw')?.value;
+ const r=await api('/'+m,'POST',{email:e,password:pw,captcha:await capTok()});
+ if(m==='forgot'){toast('Kalau email terdaftar, link reset sudah dikirim');$('#dlg').close()}else done(r)}catch(x){toast(x.message);try{grecaptcha.reset(S.rc)}catch{}}}
+async function doReset(t){try{await api('/reset','POST',{token:t,password:$('#pw').value});toast('Password diganti, silakan login');history.replaceState({},'','/');openAuth('login')}catch(x){toast(x.message)}}
+window.addEventListener('load',async()=>{try{S.cfg=await api('/config')}catch{}
+ if(S.cfg.recaptcha){const s=document.createElement('script');s.src='https://www.google.com/recaptcha/api.js?render='+(S.cfg.recaptcha.version==='v3'?S.cfg.recaptcha.key:'explicit');document.head.appendChild(s)}
+ const wait=setInterval(()=>{if(window.google){clearInterval(wait);google.accounts.id.initialize({client_id:S.cfg.googleClientId,callback:async c=>{try{done(await api('/google','POST',{credential:c.credential}))}catch(e){toast(e.message)}}})}},300);
+ const rt=new URLSearchParams(location.search).get('reset');if(rt)openAuth('reset',rt);if(S.auth)loadMe()});
+render();
+</script></body></html>

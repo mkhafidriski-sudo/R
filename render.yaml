@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: afk-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        value: 83073334028-74pd47vfb3ujhs33bcrb4gsg4k7u2kjj.apps.googleusercontent.com
+      - key: ADMIN_EMAIL
+        value: mkhafidriski@gmail.com
+      - key: PREMIUM_PRICE
+        value: Rp 25.000 / 30 hari
+      - key: PAY_INFO
+        sync: false
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: RECAPTCHA_SITE_KEY
+        value: 6Ld11EkuAAAAAAPuOSdeBMVqEwukq4N8eHSoccrN
+      - key: RECAPTCHA_VERSION
+        value: v2
+      - key: RECAPTCHA_SECRET
+        sync: false
